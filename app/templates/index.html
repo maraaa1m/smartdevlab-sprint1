@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reserve a computing resource | SmartDevLab</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="site">
+    <p class="brand">SmartDevLab</p>
+    <p class="section">Computing reservations</p>
+  </header>
+
+  <main class="layout">
+    <section class="reserve" aria-labelledby="reserve-title">
+      <h1 id="reserve-title">Reserve a computing resource</h1>
+      <p class="lead">Choose the hardware, the system image and how long you need it. We check availability and your hours before confirming.</p>
+
+      {% if resultat and resultat.ok %}
+      <article class="ticket" role="status">
+        <h2>Reservation confirmed</h2>
+        <dl>
+          <div><dt>Node</dt><dd>{{ resultat.reservation.noeud_nom }}</dd></div>
+          <div><dt>Image</dt><dd>{{ resultat.reservation.image_nom }}</dd></div>
+          <div><dt>From</dt><dd>{{ resultat.reservation.debut.strftime('%Y-%m-%d %H:%M') }}</dd></div>
+          <div><dt>Until</dt><dd>{{ resultat.reservation.fin.strftime('%Y-%m-%d %H:%M') }}</dd></div>
+          <div><dt>Hours frozen</dt><dd>{{ resultat.reservation.duree }} h</dd></div>
+        </dl>
+      </article>
+      {% elif resultat %}
+      <div class="refusal" role="alert">
+        <h2>Request not accepted</h2>
+        <p>{{ resultat.message }}</p>
+      </div>
+      {% endif %}
+
+      {% if courant %}
+      <form method="post" action="{{ url_for('reservations.reserver') }}">
+        <input type="hidden" name="etudiant" value="{{ courant.id }}">
+        <p class="who">Reserving as {{ courant.nom }}</p>
+
+        <fieldset>
+          <legend>Hardware configuration</legend>
+          {% for c in configurations %}
+          <label class="choice">
+            <input type="radio" name="configuration" value="{{ c }}" {% if valeurs.configuration == c %}checked{% endif %} required>
+            <span>{{ c }}</span>
+          </label>
+          {% endfor %}
+        </fieldset>
+
+        <fieldset>
+          <legend>System image</legend>
+          {% for i in images %}
+          <label class="choice">
+            <input type="radio" name="image" value="{{ i.id }}" {% if valeurs.image|string == i.id|string %}checked{% endif %} required>
+            <span><strong>{{ i.nom }}</strong><small>{{ i.description }}</small></span>
+          </label>
+          {% endfor %}
+        </fieldset>
+
+        <div class="row">
+          <div class="field">
+            <label for="duree">Duration (hours)</label>
+            <input id="duree" name="duree" type="number" min="1" step="1" value="{{ valeurs.duree }}" required>
+          </div>
+          <div class="field">
+            <label for="debut">Start</label>
+            <input id="debut" name="debut" type="datetime-local" value="{{ valeurs.debut }}" required>
+          </div>
+        </div>
+
+        <button type="submit" class="primary">Reserve</button>
+      </form>
+      {% else %}
+      <p class="empty">No students in the database.</p>
+      {% endif %}
+    </section>
+
+    <aside class="account" aria-labelledby="account-title">
+      <h2 id="account-title">Account</h2>
+      <form method="get" action="{{ url_for('reservations.accueil') }}" class="switch">
+        <label for="etudiant">Student</label>
+        <select id="etudiant" name="etudiant">
+          {% for e in etudiants %}
+          <option value="{{ e.id }}" {% if courant and e.id == courant.id %}selected{% endif %}>{{ e.nom }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="secondary">Switch student</button>
+      </form>
+
+      {% if courant %}
+      <dl class="hours">
+        <div><dt>Balance</dt><dd>{{ courant.quota.solde_heures }} h</dd></div>
+        <div><dt>Frozen</dt><dd>{{ courant.quota.heures_gelees }} h</dd></div>
+        <div class="available"><dt>Available</dt><dd>{{ courant.quota.heures_disponibles() }} h</dd></div>
+      </dl>
+
+      <h3>Reservations</h3>
+      {% if reservations %}
+      <ul class="list">
+        {% for r in reservations %}
+        <li>
+          <strong>{{ r.noeud_nom }}</strong> with {{ r.image_nom }}
+          <span>{{ r.debut.strftime('%Y-%m-%d %H:%M') }} to {{ r.fin.strftime('%Y-%m-%d %H:%M') }}, {{ r.duree }} h</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="empty">No reservations yet. Fill in the form to make the first one.</p>
+      {% endif %}
+      {% endif %}
+    </aside>
+  </main>
+</body>
+</html>
